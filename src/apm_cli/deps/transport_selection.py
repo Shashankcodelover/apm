@@ -135,10 +135,12 @@ def fallback_port_warning(
     Callers own emission and deduplication using the downloader's shared state.
     """
     dep_port = getattr(dep_ref, "port", None)
+    explicit_scheme = (getattr(dep_ref, "explicit_scheme", None) or "").lower()
     if (
         dep_ref is None
         or plan.strict
         or dep_port is None
+        or explicit_scheme != "ssh"
         or not any(a.scheme == "ssh" for a in plan.attempts)
         or not any(a.scheme == "https" for a in plan.attempts)
     ):

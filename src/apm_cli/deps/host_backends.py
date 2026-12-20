@@ -143,6 +143,17 @@ class HostBackend(Protocol):
 # ---------------------------------------------------------------------------
 
 
+def _ssh_port_for_dep(dep_ref: DependencyReference) -> int | None:
+    """Return ``dep_ref.port`` only when declared on an explicit ``ssh://`` URL.
+
+    A port parsed from ``host:PORT/owner/repo`` or ``https://host:PORT/...``
+    belongs to HTTPS, so SSH connects on the host's default SSH port instead.
+    """
+    if (getattr(dep_ref, "explicit_scheme", None) or "").lower() == "ssh":
+        return getattr(dep_ref, "port", None)
+    return None
+
+
 @dataclass(frozen=True)
 class _GitHubFamilyBase:
     """Shared composition base for github.com / GHE Cloud / GHES backends.
@@ -173,7 +184,7 @@ class _GitHubFamilyBase:
         return build_ssh_url(
             self._url_host(dep_ref),
             dep_ref.repo_url,
-            port=getattr(dep_ref, "port", None),
+            port=_ssh_port_for_dep(dep_ref),
             user=getattr(dep_ref, "ssh_user", None) or "git",
         )
 
@@ -349,7 +360,7 @@ class GitLabBackend:
         return build_ssh_url(
             host,
             dep_ref.repo_url,
-            port=getattr(dep_ref, "port", None),
+            port=_ssh_port_for_dep(dep_ref),
             user=getattr(dep_ref, "ssh_user", None) or "git",
         )
 
@@ -422,7 +433,7 @@ class GenericGitBackend:
         return build_ssh_url(
             host,
             dep_ref.repo_url,
-            port=getattr(dep_ref, "port", None),
+            port=_ssh_port_for_dep(dep_ref),
             user=getattr(dep_ref, "ssh_user", None) or "git",
         )
 

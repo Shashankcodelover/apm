@@ -1054,13 +1054,15 @@ def _package_remote_access(
     """Return the ``git ls-remote`` transport and credentials for a package remote."""
     transport_scheme = initial_transport_scheme(lookup)
     if transport_scheme == "ssh":
+        from apm_cli.deps.host_backends import _ssh_port_for_dep
+
         remote_url = (
             build_ado_ssh_url(lookup.ado_organization, lookup.ado_project, lookup.ado_repo)
             if lookup.is_azure_devops()
             else build_ssh_url(
                 lookup.host,
                 lookup.repo_url,
-                port=lookup.port,
+                port=_ssh_port_for_dep(lookup),
                 user=lookup.ssh_user or "git",
             )
         )

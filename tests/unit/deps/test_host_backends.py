@@ -46,6 +46,7 @@ def _dep_ref(
     host: str = "github.com",
     repo_url: str = "owner/repo",
     port: int | None = None,
+    explicit_scheme: str | None = None,
     is_insecure: bool = False,
     ado_organization: str | None = None,
     ado_project: str | None = None,
@@ -56,6 +57,7 @@ def _dep_ref(
         host=host,
         repo_url=repo_url,
         port=port,
+        explicit_scheme=explicit_scheme,
         is_insecure=is_insecure,
         ado_organization=ado_organization,
         ado_project=ado_project,
@@ -293,9 +295,28 @@ class TestGenericGitBackend:
 
     def test_ssh_url_with_port(self):
         backend = GenericGitBackend(host_info=_info("bitbucket.example.com", "generic", port=7999))
-        url = backend.build_clone_ssh_url(_dep_ref(host="bitbucket.example.com", port=7999))
+        url = backend.build_clone_ssh_url(
+            _dep_ref(host="bitbucket.example.com", port=7999, explicit_scheme="ssh")
+        )
         # Custom SSH port should be threaded through the URL.
         assert "7999" in url
+
+    @pytest.mark.parametrize(
+        ("backend_cls", "host", "kind"),
+        [
+            (GHESBackend, "ghes.example.com", "ghes"),
+            (GitLabBackend, "gitlab.example.com", "gitlab"),
+            (GenericGitBackend, "git.example.com", "generic"),
+        ],
+    )
+    @pytest.mark.parametrize("explicit_scheme", [None, "https"])
+    def test_ssh_url_drops_https_port_unless_explicit_ssh(
+        self, backend_cls, host: str, kind: str, explicit_scheme: str | None
+    ):
+        backend = backend_cls(host_info=_info(host, kind, port=8443))
+        dep = _dep_ref(host=host, port=8443, explicit_scheme=explicit_scheme)
+        assert backend.build_clone_ssh_url(dep) == f"git@{host}:owner/repo.git"
+        assert ":8443" in backend.build_clone_https_url(dep)
 
     def test_http_insecure(self):
         backend = GenericGitBackend(host_info=_info("gitea.example.com", "generic"))

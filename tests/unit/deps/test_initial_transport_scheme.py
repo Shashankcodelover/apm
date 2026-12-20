@@ -112,6 +112,8 @@ def test_custom_port_warning_preserves_text_and_docs_link(schemes: tuple[str, st
         ("ssh://git@gitlab.example:2222/group/repo", False, ("https", "https")),
         ("ssh://git@gitlab.example:2222/group/repo", False, ("http", "ssh")),
         ("ssh://git@gitlab.example:2222/group/repo", False, ()),
+        ("gitlab.example:8443/group/repo", False, ("ssh", "https")),
+        ("https://gitlab.example:8443/group/repo", False, ("https", "ssh")),
     ],
 )
 def test_no_warning_without_custom_port_cross_protocol_plan(

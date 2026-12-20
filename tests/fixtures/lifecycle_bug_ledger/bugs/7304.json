@@ -1,0 +1,20 @@
+{
+  "issue": 7304,
+  "pr": 7304,
+  "fixed_in": "Unreleased",
+  "summary": "When a dependency was declared as HTTPS shorthand with a port (host:PORT/owner/repo) and installed with apm install --ssh, APM built ssh://git@host:PORT/owner/repo.git using the HTTPS port for SSH. HostBackend.build_clone_ssh_url (for GitHub/GHES, GitLab, and generic Git hosts) and its direct build_ssh_url callers now pass dep_ref.port only when explicit_scheme == 'ssh', so shorthand and https:// dependencies connect over SSH on the host's default SSH port while explicit ssh://host:PORT/... URLs keep their declared port.",
+  "failure_modes": [
+    "outcome"
+  ],
+  "properties": [
+    "outcome.transport_parity",
+    "outcome.status_matches_state"
+  ],
+  "regression_tests": [
+    "tests/unit/deps/test_host_backends.py::TestGenericGitBackend::test_ssh_url_drops_https_port_unless_explicit_ssh",
+    "tests/integration/test_ssh_shorthand_port_lifecycle.py::test_shorthand_https_port_uses_default_ssh_port_with_flag",
+    "tests/integration/test_ssh_shorthand_port_lifecycle.py::test_ssh_port_controls"
+  ],
+  "why_missed": "Existing custom-port tests used ssh://git@host:PORT/... (explicit_scheme='ssh') or https://host:PORT/... without --ssh; no lifecycle or backend unit test combined shorthand host:PORT/owner/repo (explicit_scheme=None) with --ssh.",
+  "negative_control": "On main da8fda5, test_shorthand_https_port_uses_default_ssh_port_with_flag fails across GHES, GitLab, and generic Git hosts because git ls-remote connects over SSH to port 8443 instead of 22, and the 6 parametrized cases in test_ssh_url_drops_https_port_unless_explicit_ssh fail returning ssh://git@...:8443/owner/repo.git; reverting _ssh_port_for_dep to forward dep_ref.port unconditionally turns those cells red again while explicit ssh://...:2222 and default HTTPS shorthand controls stay green."
+}

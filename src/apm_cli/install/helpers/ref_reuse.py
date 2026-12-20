@@ -268,12 +268,13 @@ def maybe_resolve_git_semver(
                 dep_ref.ado_repo,
             )
         else:
+            from apm_cli.deps.host_backends import _ssh_port_for_dep
             from apm_cli.utils.github_host import build_ssh_url
 
             rewrite_candidate = build_ssh_url(
                 dep_ref.host or "github.com",
                 dep_ref.repo_url,
-                port=dep_ref.port,
+                port=_ssh_port_for_dep(dep_ref),
                 user=dep_ref.ssh_user or "git",
             )
     else:
