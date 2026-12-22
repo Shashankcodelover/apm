@@ -160,11 +160,44 @@ class GitAuthEnvBuilder:
         if suppress_credential_helpers:
             GitAuthEnvBuilder._apply_credential_suppression_fence(env)
         else:
-            env.pop("GIT_CONFIG_COUNT", None)
-            env.pop("GIT_CONFIG_KEY_0", None)
-            env.pop("GIT_CONFIG_VALUE_0", None)
+            GitAuthEnvBuilder._keep_safe_url_rewrites(env)
 
         return env
+
+    @staticmethod
+    def _keep_safe_url_rewrites(env: dict[str, str]) -> None:
+        """Retain only safe ``url.*.insteadOf`` / ``pushInsteadOf`` entries (#7610)."""
+        from ..utils.git_config_parameters import _carries_userinfo
+
+        try:
+            count = int(env.pop("GIT_CONFIG_COUNT", "0") or "0")
+        except ValueError:
+            count = 0
+        kept: list[tuple[str, str]] = []
+        for index in range(max(0, count)):
+            key = env.pop(f"GIT_CONFIG_KEY_{index}", "")
+            value = env.pop(f"GIT_CONFIG_VALUE_{index}", "")
+            lowered = key.lower()
+            suffix = (
+                ".insteadof"
+                if lowered.endswith(".insteadof")
+                else ".pushinsteadof"
+                if lowered.endswith(".pushinsteadof")
+                else None
+            )
+            if suffix is None or not lowered.startswith("url."):
+                continue
+            base = key[len("url.") : -len(suffix)]
+            if base and not _carries_userinfo(base) and not _carries_userinfo(value):
+                kept.append((key, value))
+        for key in tuple(env):
+            if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")):
+                env.pop(key, None)
+        if kept:
+            env["GIT_CONFIG_COUNT"] = str(len(kept))
+            for index, (key, value) in enumerate(kept):
+                env[f"GIT_CONFIG_KEY_{index}"] = key
+                env[f"GIT_CONFIG_VALUE_{index}"] = value
 
     # -- subprocess env dict --------------------------------------------
 

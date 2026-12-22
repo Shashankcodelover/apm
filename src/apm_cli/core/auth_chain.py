@@ -425,23 +425,41 @@ def anonymous_git_env(resolver: AuthResolver, base_env: dict[str, str] | None) -
     """The one Git environment for a request that carries nothing configured (#7253).
 
     No token or header, no credential helper, no platform token variable, and an
-    empty HOME so libcurl reads no ``~/.netrc``.
+    empty HOME so libcurl reads no ``~/.netrc``. Safe ``url.*.insteadOf`` rewrites
+    survive so the probe contacts the same URL git does (#7610).
     """
     from apm_cli.core.ssh_origins import isolate_home
-    from apm_cli.utils.git_env import real_git_proxy_config
+    from apm_cli.utils.git_config_parameters import _carries_userinfo
+    from apm_cli.utils.git_env import (
+        GitUrlRewriteProbeError,
+        _append_git_url_rewrites,
+        git_url_rewrites,
+        real_git_proxy_config,
+    )
 
+    source_env = resolver.hardened_git_base_env() if base_env is None else dict(base_env)
     env = resolver.build_noninteractive_git_env(
-        base_env=resolver.hardened_git_base_env() if base_env is None else dict(base_env),
+        base_env=source_env,
         preserve_config_isolation=True,
         suppress_credential_helpers=True,
     )
     resolver._clear_platform_token_env(env, remove=True)
-    # TLS trust and the proxy that reaches the network survive the isolation;
-    # origin access never does.
+    # TLS trust, the proxy that reaches the network, and safe URL rewrites
+    # survive the isolation; origin access never does.
     resolver._inherit_ambient_github_tls(env)
     for key, value in real_git_proxy_config().items():
         if not resolver._has_git_config_key(env, key):
             resolver._append_git_config(env, key, value)
+    try:
+        safe_rewrites = [
+            (replacement, value)
+            for replacement, value in git_url_rewrites(source_env)
+            if replacement and not _carries_userinfo(replacement) and not _carries_userinfo(value)
+        ]
+    except GitUrlRewriteProbeError:
+        safe_rewrites = []
+    if safe_rewrites:
+        _append_git_url_rewrites(env, safe_rewrites)
     resolver._append_git_config(env, "http.extraheader", "")
     env.pop("NETRC", None)
     isolate_home(env)
